@@ -729,6 +729,24 @@
       object-fit: contain;
       background: #fff;
     }
+    .cv-exporting #powerbi {
+      break-before: page;
+      page-break-before: always;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .cv-exporting #powerbi .pbi-panel,
+    .cv-exporting #powerbi .pbi-frame {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .cv-exporting[data-orientation="landscape"] #powerbi .pbi-frame {
+      width: 560px;
+      max-width: 100%;
+      height: 330px;
+      padding-bottom: 0;
+      margin: 0 auto;
+    }
 
     /* ── Power BI Tabs ── */
     .pbi-tabs {
@@ -1633,6 +1651,8 @@
       button.disabled = true;
       button.textContent = 'Preparing PDF...';
       confirmButton.disabled = true;
+      content.classList.add('cv-exporting');
+      content.dataset.orientation = orientation;
       content.style.height = 'auto';
       content.style.overflow = 'visible';
       content.style.flex = 'none';
@@ -1657,6 +1677,8 @@
         window.alert('Could not download the PDF. Please try again or use your browser\'s Print > Save as PDF option.');
       } finally {
         restorePdfPreview();
+        content.classList.remove('cv-exporting');
+        delete content.dataset.orientation;
         content.style.height = originalStyles.height;
         content.style.overflow = originalStyles.overflow;
         content.style.flex = originalStyles.flex;
