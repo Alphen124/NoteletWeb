@@ -994,9 +994,9 @@
       </div>
     </div>
 
-    <button class="sb-dl-btn" onclick="window.print()">
+    <button class="sb-dl-btn" onclick="exportCvPdf()">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-      Print / Export PDF
+      Download CV PDF
     </button>
 
   </aside>
@@ -1546,7 +1546,52 @@
     </div>
   </div>
 
+  <script src="/vendor/html2pdf/html2pdf.bundle.min.js"></script>
   <script>
+    async function exportCvPdf() {
+      var button = document.querySelector('.sb-dl-btn');
+      var content = document.querySelector('.main');
+      var originalContent = button.innerHTML;
+      var originalStyles = {
+        height: content.style.height,
+        overflow: content.style.overflow,
+        flex: content.style.flex,
+        width: content.style.width
+      };
+
+      button.disabled = true;
+      button.textContent = 'Preparing PDF...';
+      content.style.height = 'auto';
+      content.style.overflow = 'visible';
+      content.style.flex = 'none';
+      content.style.width = '100%';
+
+      try {
+        if (typeof window.html2pdf !== 'function') {
+          throw new Error('The PDF export library did not load.');
+        }
+
+        await window.html2pdf().set({
+          filename: 'Pattarapong_Yodthonglang_CV.pdf',
+          margin: 0.35,
+          image: { type: 'jpeg', quality: 0.95 },
+          html2canvas: { scale: 1.5, useCORS: true, scrollY: 0 },
+          jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'] }
+        }).from(content).save();
+      } catch (error) {
+        console.error('CV PDF export failed:', error);
+        window.alert('Could not download the PDF. Please try again or use your browser\'s Print > Save as PDF option.');
+      } finally {
+        content.style.height = originalStyles.height;
+        content.style.overflow = originalStyles.overflow;
+        content.style.flex = originalStyles.flex;
+        content.style.width = originalStyles.width;
+        button.innerHTML = originalContent;
+        button.disabled = false;
+      }
+    }
+
     /* Power BI tab switcher */
     function switchPbi(idx) {
       document.querySelectorAll('.pbi-tab').forEach(function(t, i) {
