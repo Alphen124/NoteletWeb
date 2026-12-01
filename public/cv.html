@@ -729,6 +729,71 @@
       object-fit: contain;
       background: #fff;
     }
+    .cv-export-sidebar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-content: start;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      height: auto;
+      overflow: visible;
+      position: static;
+      color: var(--text-main);
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .cv-export-sidebar .sb-profile {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: repeat(3, auto);
+      align-items: center;
+      gap: 3px 18px;
+      padding: 20px 24px;
+      text-align: left;
+    }
+    .cv-export-sidebar .sb-avatar {
+      grid-column: 1;
+      grid-row: 1 / 4;
+      width: 86px;
+      height: 86px;
+      margin: 0;
+    }
+    .cv-export-sidebar .sb-name { grid-column: 2; grid-row: 1; }
+    .cv-export-sidebar .sb-name-th { grid-column: 2; grid-row: 2; }
+    .cv-export-sidebar .sb-badge {
+      grid-column: 2;
+      grid-row: 3;
+      justify-self: start;
+      margin-top: 4px;
+    }
+    .cv-export-sidebar .sb-socials {
+      grid-column: 3;
+      grid-row: 1 / 4;
+      margin-top: 0;
+    }
+    .cv-export-sidebar .sb-divider,
+    .cv-export-sidebar .sb-nav,
+    .cv-export-sidebar .sb-dl-btn { display: none; }
+    .cv-export-sidebar .sb-section {
+      min-width: 0;
+      padding: 16px 20px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .cv-export-sidebar .sb-section-title { color: var(--text-sub); }
+    .cv-export-sidebar .sb-contact-item { color: var(--text-sub); }
+    .cv-export-sidebar .sb-contact-val { color: var(--text-main); }
+    .cv-export-sidebar .sb-contact-lbl { color: var(--text-sub); }
+    .cv-export-sidebar .sb-skill-name { color: var(--text-main); }
+    .cv-export-sidebar .sb-skill-bar { background: #e2e8f0; }
+    .cv-export-sidebar .sb-chip {
+      color: var(--text-sub);
+      background: #f1f5f9;
+      border-color: var(--border);
+    }
     .cv-exporting #featured .feat-header { padding: 14px 20px; }
     .cv-exporting #featured .feat-body { padding: 14px 18px; }
     .cv-exporting #featured .feat-desc {
@@ -1717,11 +1782,57 @@
         var hero = content.querySelector('.main-hero');
         var contact = content.querySelector('#contact');
         var footer = contact && contact.nextElementSibling;
+        var sidebar = document.querySelector('.sidebar');
+        if (!sidebar) {
+          throw new Error('The CV profile details are not available to export.');
+        }
 
-        for (var i = 0; i < sections.length; i++) {
-          button.textContent = 'Preparing PDF (' + (i + 1) + '/' + sections.length + ')...';
-          var pageElements = i === 0 && hero ? [hero, sections[i]] : [sections[i]];
-          if (sections[i].id === 'contact' && footer) pageElements.push(footer);
+        button.textContent = 'Preparing profile page...';
+        var profilePage = createCvExportPage(content, [sidebar], orientation, pageWidthPx);
+        profilePage.style.padding = '24px';
+        var profileCanvas = await captureCvPage(profilePage, orientation, pageWidthPx, pageMargin);
+        var profileScale = Math.min(availableWidth / profileCanvas.width, availableHeight / profileCanvas.height);
+        var profileWidth = profileCanvas.width * profileScale;
+        var profileHeight = profileCanvas.height * profileScale;
+        pdf.addImage(
+          profileCanvas.toDataURL('image/jpeg', 0.95),
+          'JPEG',
+          (pageWidth - profileWidth) / 2,
+          pageMargin,
+          profileWidth,
+          profileHeight
+        );
+        profileCanvas.width = 0;
+        profileCanvas.height = 0;
+
+        var pageGroups = [];
+        var assignedSections = [];
+        [
+          { ids: ['about', 'experience'], includeHero: true },
+          { ids: ['education', 'skills', 'volunteer'] }
+        ].forEach(function(group) {
+          group.sections = group.ids.map(function(id) {
+            return content.querySelector('#' + id);
+          }).filter(Boolean);
+          if (group.sections.length) {
+            group.sections.forEach(function(section) {
+              assignedSections.push(section);
+            });
+            pageGroups.push(group);
+          }
+        });
+        sections.forEach(function(section) {
+          if (assignedSections.indexOf(section) === -1) {
+            pageGroups.push({ sections: [section] });
+          }
+        });
+
+        for (var i = 0; i < pageGroups.length; i++) {
+          var pageGroup = pageGroups[i];
+          button.textContent = 'Preparing PDF (' + (i + 1) + '/' + pageGroups.length + ')...';
+          var pageElements = pageGroup.sections.slice();
+          if (pageGroup.includeHero && hero) pageElements.unshift(hero);
+          if (footer && pageGroup.sections.indexOf(contact) !== -1) pageElements.push(footer);
 
           var page = createCvExportPage(content, pageElements, orientation, pageWidthPx);
           var canvas = await captureCvPage(page, orientation, pageWidthPx, pageMargin);
@@ -1731,7 +1842,7 @@
           var imageX = (pageWidth - imageWidth) / 2;
           var imageY = pageMargin;
 
-          if (i > 0) pdf.addPage();
+          pdf.addPage();
           pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', imageX, imageY, imageWidth, imageHeight);
           canvas.width = 0;
           canvas.height = 0;
@@ -1767,6 +1878,12 @@
 
       elements.forEach(function(element) {
         var clone = element.cloneNode(true);
+        if (element.classList.contains('sidebar')) {
+          clone.classList.add('cv-export-sidebar');
+          clone.querySelectorAll('.sb-nav, .sb-divider, .sb-dl-btn').forEach(function(node) {
+            node.remove();
+          });
+        }
         var sourceCanvases = element.querySelectorAll('canvas.pdf-export-canvas');
         var clonedCanvases = clone.querySelectorAll('canvas.pdf-export-canvas');
         sourceCanvases.forEach(function(sourceCanvas, index) {
