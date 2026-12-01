@@ -729,17 +729,15 @@
       object-fit: contain;
       background: #fff;
     }
-    .cv-exporting #powerbi {
+    .cv-exporting .cv-section {
       break-before: page;
       page-break-before: always;
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .cv-exporting #featured {
-      break-before: page;
-      page-break-before: always;
-      break-inside: avoid;
-      page-break-inside: avoid;
+    .cv-exporting #about {
+      break-before: auto;
+      page-break-before: auto;
     }
     .cv-exporting #featured .feat-header { padding: 14px 20px; }
     .cv-exporting #featured .feat-body { padding: 14px 18px; }
@@ -749,17 +747,19 @@
       margin-bottom: 10px;
     }
     .cv-exporting #featured .feat-screenshots {
-      max-width: 760px;
+      max-width: 500px;
       margin: 0 auto 10px;
     }
     .cv-exporting #featured .feat-ss {
+      display: flex;
+      justify-content: center;
       background: #fff;
     }
     .cv-exporting #featured .feat-ss img {
-      width: 100%;
-      height: 190px;
-      object-fit: cover;
-      object-position: top;
+      width: auto;
+      max-width: 100%;
+      height: 220px;
+      object-fit: contain;
     }
     .cv-exporting #featured .feat-highlights {
       gap: 6px;
@@ -771,18 +771,10 @@
     .cv-exporting[data-orientation="landscape"] #featured .feat-highlights {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .cv-exporting #powerbi .pbi-panel,
-    .cv-exporting #powerbi .pbi-frame {
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-    .cv-exporting #projects .iot-gallery,
-    .cv-exporting #portfolio,
-    .cv-exporting #featured .feat-screenshots,
-    .cv-exporting #certifications,
-    .cv-exporting .expo-banner {
-      break-inside: avoid;
-      page-break-inside: avoid;
+    .cv-exporting #projects .iot-gallery .gal-item img,
+    .cv-exporting #portfolio .gal-item img {
+      object-fit: contain;
+      transform: none;
     }
     .cv-exporting[data-orientation="landscape"] #portfolio .gallery-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1719,7 +1711,7 @@
           jsPDF: { unit: 'in', format: 'a4', orientation: orientation },
           pagebreak: {
             mode: ['css', 'legacy'],
-            avoid: ['#featured', '#projects .iot-gallery', '#portfolio', '#certifications', '.expo-banner']
+            avoid: ['.cv-section']
           }
         }).from(content).save();
       } catch (error) {
