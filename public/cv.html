@@ -1767,12 +1767,19 @@
 
       elements.forEach(function(element) {
         var clone = element.cloneNode(true);
-        clone.querySelectorAll('canvas.pdf-export-canvas').forEach(function(canvas) {
+        var sourceCanvases = element.querySelectorAll('canvas.pdf-export-canvas');
+        var clonedCanvases = clone.querySelectorAll('canvas.pdf-export-canvas');
+        sourceCanvases.forEach(function(sourceCanvas, index) {
+          var canvas = clonedCanvases[index];
+          if (!canvas) {
+            throw new Error('Could not copy the rendered PDF report into the export.');
+          }
+
           var image = document.createElement('img');
-          image.src = canvas.toDataURL('image/png');
+          image.src = sourceCanvas.toDataURL('image/png');
           image.alt = 'PDF report preview';
-          image.className = canvas.className;
-          image.style.cssText = canvas.style.cssText;
+          image.className = sourceCanvas.className;
+          image.style.cssText = sourceCanvas.style.cssText;
           canvas.parentNode.replaceChild(image, canvas);
         });
         page.appendChild(clone);
@@ -1782,6 +1789,11 @@
     }
 
     async function captureCvPage(page, orientation, width, margin) {
+      var reportImages = Array.prototype.slice.call(page.querySelectorAll('img.pdf-export-canvas'));
+      await Promise.all(reportImages.map(function(image) {
+        return image.decode();
+      }));
+
       var worker = window.html2pdf().set({
         margin: margin,
         image: { type: 'jpeg', quality: 0.95 },
