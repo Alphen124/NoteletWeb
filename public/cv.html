@@ -735,10 +735,57 @@
       break-inside: avoid;
       page-break-inside: avoid;
     }
+    .cv-exporting #featured {
+      break-before: page;
+      page-break-before: always;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .cv-exporting #featured .feat-header { padding: 14px 20px; }
+    .cv-exporting #featured .feat-body { padding: 14px 18px; }
+    .cv-exporting #featured .feat-desc {
+      font-size: .76rem;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+    .cv-exporting #featured .feat-screenshots {
+      max-width: 760px;
+      margin: 0 auto 10px;
+    }
+    .cv-exporting #featured .feat-ss {
+      background: #fff;
+    }
+    .cv-exporting #featured .feat-ss img {
+      width: 100%;
+      height: 190px;
+      object-fit: cover;
+      object-position: top;
+    }
+    .cv-exporting #featured .feat-highlights {
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .cv-exporting #featured .feat-hi { gap: 6px; padding: 6px 8px; }
+    .cv-exporting #featured .feat-stack { gap: 5px; padding-top: 10px; }
+    .cv-exporting #featured .feat-tag { font-size: .68rem; padding: 3px 8px; }
+    .cv-exporting[data-orientation="landscape"] #featured .feat-highlights {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .cv-exporting #powerbi .pbi-panel,
     .cv-exporting #powerbi .pbi-frame {
       break-inside: avoid;
       page-break-inside: avoid;
+    }
+    .cv-exporting #projects .iot-gallery,
+    .cv-exporting #portfolio,
+    .cv-exporting #featured .feat-screenshots,
+    .cv-exporting #certifications,
+    .cv-exporting .expo-banner {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .cv-exporting[data-orientation="landscape"] #portfolio .gallery-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .cv-exporting[data-orientation="landscape"] #powerbi .pbi-frame {
       width: 560px;
@@ -1670,7 +1717,10 @@
           image: { type: 'jpeg', quality: 0.95 },
           html2canvas: { scale: 1.5, useCORS: true, scrollY: 0, windowWidth: content.scrollWidth },
           jsPDF: { unit: 'in', format: 'a4', orientation: orientation },
-          pagebreak: { mode: ['css', 'legacy'] }
+          pagebreak: {
+            mode: ['css', 'legacy'],
+            avoid: ['#featured', '#projects .iot-gallery', '#portfolio', '#certifications', '.expo-banner']
+          }
         }).from(content).save();
       } catch (error) {
         console.error('CV PDF export failed:', error);
