@@ -5,6 +5,7 @@ export function setRoutes(app: Application): void {
   app.get('/vendor/html2pdf/html2pdf.bundle.min.js', (_req: Request, res: Response) => {
     res.sendFile(path.join(__dirname, '..', 'node_modules', 'html2pdf.js', 'dist', 'html2pdf.bundle.min.js'));
   });
+  app.use('/vendor/pdfjs', express.static(path.join(__dirname, '..', 'node_modules', 'pdfjs-dist', 'legacy', 'build')));
 
   // Serve static assets from /public
   app.use(express.static(path.join(__dirname, '..', 'public')));

@@ -721,6 +721,14 @@
       position: absolute; inset: 0;
       width: 100%; height: 100%; border: none; border-radius: var(--radius);
     }
+    .pbi-frame .pdf-export-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #fff;
+    }
 
     /* ── Power BI Tabs ── */
     .pbi-tabs {
@@ -1612,6 +1620,7 @@
       var button = document.querySelector('.sb-dl-btn');
       var confirmButton = document.querySelector('.cv-export-confirm');
       var content = document.querySelector('.main');
+      var restorePdfPreview = function() {};
       var originalContent = button.innerHTML;
       var originalStyles = {
         height: content.style.height,
@@ -1634,6 +1643,7 @@
           throw new Error('The PDF export library did not load.');
         }
 
+        restorePdfPreview = await renderActivePdfPreview();
         await window.html2pdf().set({
           filename: 'Pattarapong_Yodthonglang_CV_' + orientation + '.pdf',
           margin: 0.35,
@@ -1646,6 +1656,7 @@
         console.error('CV PDF export failed:', error);
         window.alert('Could not download the PDF. Please try again or use your browser\'s Print > Save as PDF option.');
       } finally {
+        restorePdfPreview();
         content.style.height = originalStyles.height;
         content.style.overflow = originalStyles.overflow;
         content.style.flex = originalStyles.flex;
@@ -1654,6 +1665,38 @@
         button.disabled = false;
         confirmButton.disabled = false;
       }
+    }
+
+    async function renderActivePdfPreview() {
+      var activePanel = document.querySelector('.pbi-panel.active');
+      var embed = activePanel && activePanel.querySelector('embed[type="application/pdf"]');
+      var frame = embed && embed.closest('.pbi-frame');
+      if (!embed || !frame) {
+        throw new Error('No active PDF report is available to include in the export.');
+      }
+
+      var pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+      var pdf = await pdfjs.getDocument({ url: embed.src }).promise;
+      var page = await pdf.getPage(1);
+      var baseViewport = page.getViewport({ scale: 1 });
+      var scale = Math.min(2, Math.max(1, frame.clientWidth / baseViewport.width));
+      var viewport = page.getViewport({ scale: scale });
+      var canvas = document.createElement('canvas');
+      var context = canvas.getContext('2d');
+      if (!context) {
+        throw new Error('Could not render the PDF report for export.');
+      }
+
+      canvas.className = 'pdf-export-canvas';
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvasContext: context, viewport: viewport }).promise;
+      frame.replaceChild(canvas, embed);
+
+      return function() {
+        if (canvas.parentNode === frame) frame.replaceChild(embed, canvas);
+      };
     }
 
     /* Power BI tab switcher */
