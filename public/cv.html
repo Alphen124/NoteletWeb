@@ -1669,6 +1669,7 @@
       var confirmButton = document.querySelector('.cv-export-confirm');
       var content = document.querySelector('.main');
       var restorePdfPreview = function() {};
+      var pageMargin = 25.2;
       var originalContent = button.innerHTML;
       var originalStyles = {
         height: content.style.height,
@@ -1686,25 +1687,57 @@
       content.style.height = 'auto';
       content.style.overflow = 'visible';
       content.style.flex = 'none';
-      content.style.width = orientation === 'portrait' ? '727px' : '1055px';
 
       try {
         if (typeof window.html2pdf !== 'function') {
           throw new Error('The PDF export library did not load.');
         }
+        if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+          throw new Error('The PDF page layout library did not load.');
+        }
 
+        var pdf = new window.jspdf.jsPDF({
+          unit: 'pt',
+          format: 'a4',
+          orientation: orientation,
+          compress: true
+        });
+        var pageWidth = pdf.internal.pageSize.getWidth();
+        var pageHeight = pdf.internal.pageSize.getHeight();
+        var availableWidth = pageWidth - pageMargin * 2;
+        var availableHeight = pageHeight - pageMargin * 2;
+        var pageWidthPx = Math.round(availableWidth / 72 * 96);
+        content.style.width = pageWidthPx + 'px';
         restorePdfPreview = await renderActivePdfPreview();
-        await window.html2pdf().set({
-          filename: 'Pattarapong_Yodthonglang_CV_' + orientation + '.pdf',
-          margin: 0.35,
-          image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 1.5, useCORS: true, scrollY: 0, windowWidth: content.scrollWidth },
-          jsPDF: { unit: 'in', format: 'a4', orientation: orientation },
-          pagebreak: {
-            mode: ['css', 'legacy'],
-            avoid: ['.cv-section']
-          }
-        }).from(content).save();
+
+        var sections = Array.prototype.slice.call(content.querySelectorAll('.cv-section'));
+        if (!sections.length) {
+          throw new Error('No CV sections are available to export.');
+        }
+        var hero = content.querySelector('.main-hero');
+        var contact = content.querySelector('#contact');
+        var footer = contact && contact.nextElementSibling;
+
+        for (var i = 0; i < sections.length; i++) {
+          button.textContent = 'Preparing PDF (' + (i + 1) + '/' + sections.length + ')...';
+          var pageElements = i === 0 && hero ? [hero, sections[i]] : [sections[i]];
+          if (sections[i].id === 'contact' && footer) pageElements.push(footer);
+
+          var page = createCvExportPage(content, pageElements, orientation, pageWidthPx);
+          var canvas = await captureCvPage(page, orientation, pageWidthPx, pageMargin);
+          var fitScale = Math.min(availableWidth / canvas.width, availableHeight / canvas.height);
+          var imageWidth = canvas.width * fitScale;
+          var imageHeight = canvas.height * fitScale;
+          var imageX = (pageWidth - imageWidth) / 2;
+          var imageY = pageMargin;
+
+          if (i > 0) pdf.addPage();
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', imageX, imageY, imageWidth, imageHeight);
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+
+        pdf.save('Pattarapong_Yodthonglang_CV_' + orientation + '.pdf');
       } catch (error) {
         console.error('CV PDF export failed:', error);
         window.alert('Could not download the PDF. Please try again or use your browser\'s Print > Save as PDF option.');
@@ -1720,6 +1753,50 @@
         button.disabled = false;
         confirmButton.disabled = false;
       }
+    }
+
+    function createCvExportPage(content, elements, orientation, width) {
+      var page = content.cloneNode(false);
+      page.classList.add('cv-exporting');
+      page.dataset.orientation = orientation;
+      page.style.width = width + 'px';
+      page.style.height = 'auto';
+      page.style.overflow = 'visible';
+      page.style.flex = 'none';
+      page.style.background = '#fff';
+
+      elements.forEach(function(element) {
+        var clone = element.cloneNode(true);
+        clone.querySelectorAll('canvas.pdf-export-canvas').forEach(function(canvas) {
+          var image = document.createElement('img');
+          image.src = canvas.toDataURL('image/png');
+          image.alt = 'PDF report preview';
+          image.className = canvas.className;
+          image.style.cssText = canvas.style.cssText;
+          canvas.parentNode.replaceChild(image, canvas);
+        });
+        page.appendChild(clone);
+      });
+
+      return page;
+    }
+
+    async function captureCvPage(page, orientation, width, margin) {
+      var worker = window.html2pdf().set({
+        margin: margin,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: {
+          scale: 1.5,
+          useCORS: true,
+          scrollY: 0,
+          windowWidth: width,
+          backgroundColor: '#ffffff'
+        },
+        jsPDF: { unit: 'pt', format: 'a4', orientation: orientation },
+        pagebreak: { mode: [] }
+      }).from(page);
+
+      return await worker.toCanvas().get('canvas');
     }
 
     async function renderActivePdfPreview() {
