@@ -265,6 +265,42 @@
     }
     .sb-dl-btn:hover { background: #2563eb; }
 
+    .cv-export-dialog {
+      width: min(400px, calc(100% - 32px));
+      margin: auto;
+      padding: 24px;
+      border: 0;
+      border-radius: 12px;
+      color: var(--text-main);
+      box-shadow: 0 16px 48px rgba(15, 23, 42, .25);
+    }
+    .cv-export-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+    .cv-export-dialog h2 { font-size: 1.1rem; margin-bottom: 6px; }
+    .cv-export-dialog p { color: var(--text-sub); font-size: .85rem; margin-bottom: 18px; }
+    .cv-orientation-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cv-orientation-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 14px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .cv-orientation-option:has(input:checked) { border-color: var(--accent); background: #eff6ff; }
+    .cv-export-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+    .cv-export-actions button {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 7px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cv-export-cancel { background: #f1f5f9; color: var(--text-main); }
+    .cv-export-confirm { background: var(--accent); color: #fff; }
+    .cv-export-actions button:disabled { opacity: .6; cursor: wait; }
+
     /* ═══════════════════════════════════════════════════════
        MAIN CONTENT
     ═══════════════════════════════════════════════════════ */
@@ -994,7 +1030,7 @@
       </div>
     </div>
 
-    <button class="sb-dl-btn" onclick="exportCvPdf()">
+    <button class="sb-dl-btn" onclick="openCvExportDialog()">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       Download CV PDF
     </button>
@@ -1532,6 +1568,25 @@
 
   </main>
 
+  <dialog class="cv-export-dialog" id="cv-export-dialog" aria-labelledby="cv-export-title">
+    <h2 id="cv-export-title">Choose page orientation</h2>
+    <p>Select how you want the CV laid out in the PDF.</p>
+    <div class="cv-orientation-options">
+      <label class="cv-orientation-option">
+        <input type="radio" name="cv-orientation" value="portrait" checked />
+        <span>Portrait</span>
+      </label>
+      <label class="cv-orientation-option">
+        <input type="radio" name="cv-orientation" value="landscape" />
+        <span>Landscape</span>
+      </label>
+    </div>
+    <div class="cv-export-actions">
+      <button class="cv-export-cancel" type="button" onclick="document.getElementById('cv-export-dialog').close()">Cancel</button>
+      <button class="cv-export-confirm" type="button" onclick="exportCvPdf()">Download PDF</button>
+    </div>
+  </dialog>
+
   <!-- ══════════════════════════════════════════════════════
        LIGHTBOX
   ══════════════════════════════════════════════════════ -->
@@ -1548,8 +1603,14 @@
 
   <script src="/vendor/html2pdf/html2pdf.bundle.min.js"></script>
   <script>
+    function openCvExportDialog() {
+      document.getElementById('cv-export-dialog').showModal();
+    }
+
     async function exportCvPdf() {
+      var orientation = document.querySelector('input[name="cv-orientation"]:checked').value;
       var button = document.querySelector('.sb-dl-btn');
+      var confirmButton = document.querySelector('.cv-export-confirm');
       var content = document.querySelector('.main');
       var originalContent = button.innerHTML;
       var originalStyles = {
@@ -1559,12 +1620,14 @@
         width: content.style.width
       };
 
+      document.getElementById('cv-export-dialog').close();
       button.disabled = true;
       button.textContent = 'Preparing PDF...';
+      confirmButton.disabled = true;
       content.style.height = 'auto';
       content.style.overflow = 'visible';
       content.style.flex = 'none';
-      content.style.width = '100%';
+      content.style.width = orientation === 'portrait' ? '727px' : '1055px';
 
       try {
         if (typeof window.html2pdf !== 'function') {
@@ -1572,11 +1635,11 @@
         }
 
         await window.html2pdf().set({
-          filename: 'Pattarapong_Yodthonglang_CV.pdf',
+          filename: 'Pattarapong_Yodthonglang_CV_' + orientation + '.pdf',
           margin: 0.35,
           image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 1.5, useCORS: true, scrollY: 0 },
-          jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+          html2canvas: { scale: 1.5, useCORS: true, scrollY: 0, windowWidth: content.scrollWidth },
+          jsPDF: { unit: 'in', format: 'a4', orientation: orientation },
           pagebreak: { mode: ['css', 'legacy'] }
         }).from(content).save();
       } catch (error) {
@@ -1589,6 +1652,7 @@
         content.style.width = originalStyles.width;
         button.innerHTML = originalContent;
         button.disabled = false;
+        confirmButton.disabled = false;
       }
     }
 
